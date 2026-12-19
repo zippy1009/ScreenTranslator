@@ -69,8 +69,8 @@ class ScreenCaptureManager(
 
     fun captureCurrentFrame(): Bitmap? {
         val image = imageReader?.acquireLatestImage() ?: return null
-        return image.use { img ->
-            val plane = img.planes[0]
+        return try {
+            val plane = image.planes[0]
             val buffer = plane.buffer
             val pixelStride = plane.pixelStride
             val rowStride = plane.rowStride
@@ -91,6 +91,8 @@ class ScreenCaptureManager(
                     paddedBitmap.recycle()
                 }
             }
+        } finally {
+            image.close()
         }
     }
 

@@ -1,8 +1,8 @@
 package com.screentranslator.mlkit
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.graphics.Canvas
-import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.text.Layout
@@ -13,26 +13,56 @@ import android.view.View
 class TranslationOverlayView(context: Context) : View(context) {
 
     private var blocks: List<TranslatedBlock> = emptyList()
+    private var currentStyle: OverlayStyle = OverlayStylePrefs.load(context)
 
     private val bgPaint = Paint().apply {
-        color = Color.argb(225, 22, 24, 28)
         style = Paint.Style.FILL
         isAntiAlias = true
     }
 
     private val borderPaint = Paint().apply {
-        color = Color.argb(140, 255, 255, 255)
         style = Paint.Style.STROKE
-        strokeWidth = 2f
         isAntiAlias = true
     }
 
     private val textPaint = TextPaint().apply {
-        color = Color.WHITE
         isAntiAlias = true
     }
 
+    // SharedPreferences는 리스너를 WeakHashMap으로 보관하므로 필드로 유지
+    private val prefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        post {
+            applyStyle(OverlayStylePrefs.load(context))
+            invalidate()
+        }
+    }
+
+    init {
+        applyStyle(currentStyle)
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        applyStyle(OverlayStylePrefs.load(context))
+        OverlayStylePrefs.registerListener(context, prefListener)
+    }
+
+    override fun onDetachedFromWindow() {
+        OverlayStylePrefs.unregisterListener(context, prefListener)
+        super.onDetachedFromWindow()
+    }
+
+    private fun applyStyle(style: OverlayStyle) {
+        currentStyle = style
+        val density = resources.displayMetrics.density
+        bgPaint.color = style.bgColorWithAlpha()
+        borderPaint.color = style.borderColorWithAlpha()
+        borderPaint.strokeWidth = style.borderWidthDp * density
+        textPaint.color = style.textColor
+    }
+
     fun updateBlocks(newBlocks: List<TranslatedBlock>) {
+        applyStyle(OverlayStylePrefs.load(context))
         blocks = newBlocks
         visibility = VISIBLE
         invalidate()
@@ -47,8 +77,13 @@ class TranslationOverlayView(context: Context) : View(context) {
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val density = resources.displayMetrics.density
-        val padH = 8f * density
-        val padV = 4f * density
+        val strokePx = borderPaint.strokeWidth
+        val padH = (8f * density) + (strokePx * 0.5f)
+        val padV = (4f * density) + (strokePx * 0.5f)
+        val cornerRadius = 8f * density
+
+        val drawBg = currentStyle.bgAlpha > 0
+        val drawBorder = currentStyle.borderWidthDp > 0f && currentStyle.borderAlpha > 0
 
         for (block in blocks) {
             val rect = block.boundingBox
@@ -77,8 +112,20 @@ class TranslationOverlayView(context: Context) : View(context) {
             val boxBottom = maxOf(rect.bottom.toFloat(), boxTop + layout.height + padV * 2)
 
             val drawRect = RectF(boxLeft, boxTop, boxRight, boxBottom)
-            canvas.drawRoundRect(drawRect, 8f * density, 8f * density, bgPaint)
-            canvas.drawRoundRect(drawRect, 8f * density, 8f * density, borderPaint)
+            if (drawBg) {
+                canvas.drawRoundRect(drawRect, cornerRadius, cornerRadius, bgPaint)
+            }
+            if (drawBorder) {
+                val halfStroke = strokePx / 2f
+                val borderRect = RectF(
+                    drawRect.left + halfStroke,
+                    drawRect.top + halfStroke,
+                    drawRect.right - halfStroke,
+                    drawRect.bottom - halfStroke
+                )
+                val innerRadius = (cornerRadius - halfStroke).coerceAtLeast(0f)
+                canvas.drawRoundRect(borderRect, innerRadius, innerRadius, borderPaint)
+            }
 
             canvas.save()
             canvas.translate(boxLeft + padH, boxTop + padV)

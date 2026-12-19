@@ -3,13 +3,17 @@ package com.screentranslator.mlkit
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.media.projection.MediaProjectionManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -17,12 +21,31 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.google.mlkit.nl.translate.TranslateLanguage
+import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var spinnerSourceLang: Spinner
     private lateinit var spinnerTargetLang: Spinner
     private lateinit var tvStatus: TextView
+
+    // 스타일 설정 UI
+    private lateinit var tvStylePreview: TextView
+    private lateinit var tvTextColorHex: TextView
+    private lateinit var viewTextColorSwatch: View
+    private lateinit var tvBgColorHex: TextView
+    private lateinit var viewBgColorSwatch: View
+    private lateinit var tvBgAlphaValue: TextView
+    private lateinit var seekBgAlpha: SeekBar
+    private lateinit var tvBorderColorHex: TextView
+    private lateinit var viewBorderColorSwatch: View
+    private lateinit var tvBorderAlphaValue: TextView
+    private lateinit var seekBorderAlpha: SeekBar
+    private lateinit var tvBorderWidthValue: TextView
+    private lateinit var seekBorderWidth: SeekBar
+
+    private lateinit var currentStyle: OverlayStyle
 
     private val sourceLanguages = listOf(
         "영어 (English)" to TranslateLanguage.ENGLISH,
@@ -81,6 +104,8 @@ class MainActivity : AppCompatActivity() {
             targetLanguages.map { it.first }
         )
 
+        setupStyleControls()
+
         findViewById<Button>(R.id.btnStartService).setOnClickListener {
             startFlow()
         }
@@ -90,6 +115,137 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "화면 번역 서비스를 종료했습니다.", Toast.LENGTH_SHORT).show()
         }
     }
+
+    private fun setupStyleControls() {
+        tvStylePreview = findViewById(R.id.tvStylePreview)
+        tvTextColorHex = findViewById(R.id.tvTextColorHex)
+        viewTextColorSwatch = findViewById(R.id.viewTextColorSwatch)
+        tvBgColorHex = findViewById(R.id.tvBgColorHex)
+        viewBgColorSwatch = findViewById(R.id.viewBgColorSwatch)
+        tvBgAlphaValue = findViewById(R.id.tvBgAlphaValue)
+        seekBgAlpha = findViewById(R.id.seekBgAlpha)
+        tvBorderColorHex = findViewById(R.id.tvBorderColorHex)
+        viewBorderColorSwatch = findViewById(R.id.viewBorderColorSwatch)
+        tvBorderAlphaValue = findViewById(R.id.tvBorderAlphaValue)
+        seekBorderAlpha = findViewById(R.id.seekBorderAlpha)
+        tvBorderWidthValue = findViewById(R.id.tvBorderWidthValue)
+        seekBorderWidth = findViewById(R.id.seekBorderWidth)
+
+        currentStyle = OverlayStylePrefs.load(this)
+        updateStyleUi()
+
+        findViewById<View>(R.id.rowTextColor).setOnClickListener {
+            ColorPickerDialogHelper.show(this, "글자 색상 선택", currentStyle.textColor) { color ->
+                saveAndApplyStyle(currentStyle.copy(textColor = color))
+            }
+        }
+
+        findViewById<View>(R.id.rowBgColor).setOnClickListener {
+            ColorPickerDialogHelper.show(this, "배경 색상 선택", currentStyle.bgColor) { color ->
+                saveAndApplyStyle(currentStyle.copy(bgColor = color))
+            }
+        }
+
+        findViewById<View>(R.id.rowBorderColor).setOnClickListener {
+            ColorPickerDialogHelper.show(this, "테두리(Border) 색상 선택", currentStyle.borderColor) { color ->
+                saveAndApplyStyle(currentStyle.copy(borderColor = color))
+            }
+        }
+
+        seekBgAlpha.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                saveAndApplyStyle(currentStyle.copy(bgAlpha = percentToAlpha(progress)))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        seekBorderAlpha.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                saveAndApplyStyle(currentStyle.copy(borderAlpha = percentToAlpha(progress)))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        seekBorderWidth.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                saveAndApplyStyle(currentStyle.copy(borderWidthDp = progress / 2f))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        findViewById<Button>(R.id.btnResetStyle).setOnClickListener {
+            currentStyle = OverlayStylePrefs.reset(this)
+            updateStyleUi()
+            Toast.makeText(this, "기본 스타일로 초기화했습니다.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun saveAndApplyStyle(newStyle: OverlayStyle) {
+        currentStyle = newStyle
+        OverlayStylePrefs.save(this, newStyle)
+        updateStyleUi()
+    }
+
+    private fun updateStyleUi() {
+        val density = resources.displayMetrics.density
+
+        tvTextColorHex.text = OverlayStylePrefs.toHexRgb(currentStyle.textColor)
+        applySwatch(viewTextColorSwatch, currentStyle.textColor)
+
+        tvBgColorHex.text = OverlayStylePrefs.toHexRgb(currentStyle.bgColor)
+        applySwatch(viewBgColorSwatch, currentStyle.bgColor)
+
+        tvBorderColorHex.text = OverlayStylePrefs.toHexRgb(currentStyle.borderColor)
+        applySwatch(viewBorderColorSwatch, currentStyle.borderColor)
+
+        val bgPercent = alphaToPercent(currentStyle.bgAlpha)
+        tvBgAlphaValue.text = "${bgPercent}%"
+        seekBgAlpha.progress = bgPercent
+
+        val borderPercent = alphaToPercent(currentStyle.borderAlpha)
+        tvBorderAlphaValue.text = "${borderPercent}%"
+        seekBorderAlpha.progress = borderPercent
+
+        val borderWidthDp = currentStyle.borderWidthDp
+        tvBorderWidthValue.text = if (borderWidthDp <= 0f) "없음 (0.0dp)" else String.format(Locale.US, "%.1fdp", borderWidthDp)
+        seekBorderWidth.progress = (borderWidthDp * 2f).roundToInt().coerceIn(0, 10)
+
+        // 실시간 미리보기 반영
+        tvStylePreview.setTextColor(currentStyle.textColor)
+        tvStylePreview.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 8f * density
+            setColor(currentStyle.bgColorWithAlpha())
+            val strokePx = (borderWidthDp * density).roundToInt()
+            if (strokePx > 0 && currentStyle.borderAlpha > 0) {
+                setStroke(strokePx, currentStyle.borderColorWithAlpha())
+            } else {
+                setStroke(0, Color.TRANSPARENT)
+            }
+        }
+    }
+
+    private fun applySwatch(view: View, color: Int) {
+        val density = resources.displayMetrics.density
+        view.background = GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = 4f * density
+            setColor(color)
+            setStroke((1f * density).roundToInt().coerceAtLeast(1), Color.argb(130, 128, 128, 128))
+        }
+    }
+
+    private fun alphaToPercent(alpha: Int): Int =
+        ((alpha / 255f) * 100f).roundToInt().coerceIn(0, 100)
+
+    private fun percentToAlpha(percent: Int): Int =
+        ((percent / 100f) * 255f).roundToInt().coerceIn(0, 255)
 
     override fun onResume() {
         super.onResume()

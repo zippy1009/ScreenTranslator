@@ -74,7 +74,7 @@ class TranslateOverlayService : Service() {
         cleanupSessionOnly()
 
         val projectionManager = getSystemService(MediaProjectionManager::class.java)
-        val projection = projectionManager.getMediaProjection(resultCode, data)
+        val projection = projectionManager.getMediaProjection(resultCode, data) ?: return START_NOT_STICKY
 
         captureManager = ScreenCaptureManager(this, projection) {
             stopSelf()
