@@ -110,8 +110,7 @@ class MainActivity : AppCompatActivity() {
         tvStatus.text = buildString {
             append("• 다른 앱 위에 표시 권한: ")
             append(if (overlayGranted) "허용됨" else "필요함")
-            append("
-• 알림 권한: ")
+            append("\n• 알림 권한: ")
             append(if (notifGranted) "허용됨" else "권장됨")
         }
     }
