@@ -11,7 +11,9 @@ data class OverlayStyle(
     val bgAlpha: Int = OverlayStylePrefs.DEFAULT_BG_ALPHA,
     val borderColor: Int = OverlayStylePrefs.DEFAULT_BORDER_COLOR,
     val borderAlpha: Int = OverlayStylePrefs.DEFAULT_BORDER_ALPHA,
-    val borderWidthDp: Float = OverlayStylePrefs.DEFAULT_BORDER_WIDTH_DP
+    val borderWidthDp: Float = OverlayStylePrefs.DEFAULT_BORDER_WIDTH_DP,
+    val paddingHDp: Float = OverlayStylePrefs.DEFAULT_PADDING_H_DP,
+    val paddingVDp: Float = OverlayStylePrefs.DEFAULT_PADDING_V_DP
 ) {
     fun bgColorWithAlpha(): Int = Color.argb(
         bgAlpha.coerceIn(0, 255),
@@ -37,6 +39,8 @@ object OverlayStylePrefs {
     private const val KEY_BORDER_COLOR = "border_color"
     private const val KEY_BORDER_ALPHA = "border_alpha"
     private const val KEY_BORDER_WIDTH_DP = "border_width_dp"
+    private const val KEY_PADDING_H_DP = "padding_h_dp"
+    private const val KEY_PADDING_V_DP = "padding_v_dp"
 
     val DEFAULT_TEXT_COLOR: Int = Color.rgb(255, 255, 255)   // #FFFFFF
     val DEFAULT_BG_COLOR: Int = Color.rgb(22, 24, 28)        // #16181C
@@ -44,6 +48,11 @@ object OverlayStylePrefs {
     val DEFAULT_BORDER_COLOR: Int = Color.rgb(255, 255, 255) // #FFFFFF
     const val DEFAULT_BORDER_ALPHA: Int = 140                // 약 55%
     const val DEFAULT_BORDER_WIDTH_DP: Float = 1.0f          // 1.0dp
+    const val DEFAULT_PADDING_H_DP: Float = 4.0f             // 좌우 4.0dp
+    const val DEFAULT_PADDING_V_DP: Float = 2.0f             // 상하 2.0dp
+
+    const val MAX_BORDER_WIDTH_DP: Float = 5.0f
+    const val MAX_PADDING_DP: Float = 20.0f
 
     private fun prefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -56,7 +65,12 @@ object OverlayStylePrefs {
             bgAlpha = p.getInt(KEY_BG_ALPHA, DEFAULT_BG_ALPHA).coerceIn(0, 255),
             borderColor = toOpaqueRgb(p.getInt(KEY_BORDER_COLOR, DEFAULT_BORDER_COLOR)),
             borderAlpha = p.getInt(KEY_BORDER_ALPHA, DEFAULT_BORDER_ALPHA).coerceIn(0, 255),
-            borderWidthDp = p.getFloat(KEY_BORDER_WIDTH_DP, DEFAULT_BORDER_WIDTH_DP).coerceIn(0f, 5f)
+            borderWidthDp = p.getFloat(KEY_BORDER_WIDTH_DP, DEFAULT_BORDER_WIDTH_DP)
+                .coerceIn(0f, MAX_BORDER_WIDTH_DP),
+            paddingHDp = p.getFloat(KEY_PADDING_H_DP, DEFAULT_PADDING_H_DP)
+                .coerceIn(0f, MAX_PADDING_DP),
+            paddingVDp = p.getFloat(KEY_PADDING_V_DP, DEFAULT_PADDING_V_DP)
+                .coerceIn(0f, MAX_PADDING_DP)
         )
     }
 
@@ -67,7 +81,9 @@ object OverlayStylePrefs {
             .putInt(KEY_BG_ALPHA, style.bgAlpha.coerceIn(0, 255))
             .putInt(KEY_BORDER_COLOR, toOpaqueRgb(style.borderColor))
             .putInt(KEY_BORDER_ALPHA, style.borderAlpha.coerceIn(0, 255))
-            .putFloat(KEY_BORDER_WIDTH_DP, style.borderWidthDp.coerceIn(0f, 5f))
+            .putFloat(KEY_BORDER_WIDTH_DP, style.borderWidthDp.coerceIn(0f, MAX_BORDER_WIDTH_DP))
+            .putFloat(KEY_PADDING_H_DP, style.paddingHDp.coerceIn(0f, MAX_PADDING_DP))
+            .putFloat(KEY_PADDING_V_DP, style.paddingVDp.coerceIn(0f, MAX_PADDING_DP))
             .apply()
     }
 

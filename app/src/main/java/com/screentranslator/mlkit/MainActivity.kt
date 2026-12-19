@@ -44,6 +44,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var seekBorderAlpha: SeekBar
     private lateinit var tvBorderWidthValue: TextView
     private lateinit var seekBorderWidth: SeekBar
+    private lateinit var tvPaddingHValue: TextView
+    private lateinit var seekPaddingH: SeekBar
+    private lateinit var tvPaddingVValue: TextView
+    private lateinit var seekPaddingV: SeekBar
 
     private lateinit var currentStyle: OverlayStyle
 
@@ -130,6 +134,10 @@ class MainActivity : AppCompatActivity() {
         seekBorderAlpha = findViewById(R.id.seekBorderAlpha)
         tvBorderWidthValue = findViewById(R.id.tvBorderWidthValue)
         seekBorderWidth = findViewById(R.id.seekBorderWidth)
+        tvPaddingHValue = findViewById(R.id.tvPaddingHValue)
+        seekPaddingH = findViewById(R.id.seekPaddingH)
+        tvPaddingVValue = findViewById(R.id.tvPaddingVValue)
+        seekPaddingV = findViewById(R.id.seekPaddingV)
 
         currentStyle = OverlayStylePrefs.load(this)
         updateStyleUi()
@@ -179,6 +187,24 @@ class MainActivity : AppCompatActivity() {
             override fun onStopTrackingTouch(seekBar: SeekBar?) {}
         })
 
+        seekPaddingH.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                saveAndApplyStyle(currentStyle.copy(paddingHDp = progress / 2f))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        seekPaddingV.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                saveAndApplyStyle(currentStyle.copy(paddingVDp = progress / 2f))
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
         findViewById<Button>(R.id.btnResetStyle).setOnClickListener {
             currentStyle = OverlayStylePrefs.reset(this)
             updateStyleUi()
@@ -216,14 +242,29 @@ class MainActivity : AppCompatActivity() {
         tvBorderWidthValue.text = if (borderWidthDp <= 0f) "없음 (0.0dp)" else String.format(Locale.US, "%.1fdp", borderWidthDp)
         seekBorderWidth.progress = (borderWidthDp * 2f).roundToInt().coerceIn(0, 10)
 
-        // 실시간 미리보기 반영
+        val paddingHDp = currentStyle.paddingHDp
+        tvPaddingHValue.text = String.format(Locale.US, "%.1fdp", paddingHDp)
+        seekPaddingH.progress = (paddingHDp * 2f).roundToInt().coerceIn(0, 40)
+
+        val paddingVDp = currentStyle.paddingVDp
+        tvPaddingVValue.text = String.format(Locale.US, "%.1fdp", paddingVDp)
+        seekPaddingV.progress = (paddingVDp * 2f).roundToInt().coerceIn(0, 40)
+
+        // 실시간 미리보기 반영 (GradientDrawable은 테두리가 안쪽으로 그려지므로 strokePx만큼 패딩 보정)
+        val strokePx = if (borderWidthDp > 0f && currentStyle.borderAlpha > 0) {
+            (borderWidthDp * density).roundToInt()
+        } else {
+            0
+        }
+        val padHPx = (paddingHDp * density).roundToInt()
+        val padVPx = (paddingVDp * density).roundToInt()
+        tvStylePreview.setPadding(padHPx + strokePx, padVPx + strokePx, padHPx + strokePx, padVPx + strokePx)
         tvStylePreview.setTextColor(currentStyle.textColor)
         tvStylePreview.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
-            cornerRadius = 8f * density
+            cornerRadius = (8f * density) + (strokePx / 2f)
             setColor(currentStyle.bgColorWithAlpha())
-            val strokePx = (borderWidthDp * density).roundToInt()
-            if (strokePx > 0 && currentStyle.borderAlpha > 0) {
+            if (strokePx > 0) {
                 setStroke(strokePx, currentStyle.borderColorWithAlpha())
             } else {
                 setStroke(0, Color.TRANSPARENT)
